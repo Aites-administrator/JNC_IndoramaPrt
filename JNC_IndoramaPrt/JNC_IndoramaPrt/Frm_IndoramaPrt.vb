@@ -33,6 +33,16 @@ Public Class Frm_IndoramaPrt
   Private Const PALLET_REN_NAME As String = "PALLET#"
 
   ''' <summary>
+  ''' バッグテーブル名
+  ''' </summary>
+  Private Const BAG_TBL As String = "Trn_BAG"
+
+  ''' <summary>
+  ''' パレットテーブル名
+  ''' </summary>
+  Private Const PALLET_TBL As String = "Trn_Pallet"
+
+  ''' <summary>
   ''' バッグワークテーブル名
   ''' </summary>
   Private Const BAG_WK_TBL As String = "T_BAG"
@@ -60,6 +70,8 @@ Public Class Frm_IndoramaPrt
     BAG_TYPE = 0
     ''' <summary>パレットタイプ</summary>
     PALLET_TYPE
+    ''' <summary>ペアバッグタイプ</summary>
+    PAIR_BAG_TYPE
   End Enum
 
 #Region "イベントプロシージャ"
@@ -102,6 +114,8 @@ Public Class Frm_IndoramaPrt
     End Try
   End Sub
 
+
+
   ''' <summary>
   ''' ロット番号、BAG番号変更時イベント
   ''' </summary>
@@ -120,28 +134,23 @@ Public Class Frm_IndoramaPrt
       Exit Sub
     End If
 
-    If sender.name <> TxtLotNo.Name Then
-      If RdoBagLayout.Checked And sender.name <> TxtBag.Name Then
-        Exit Sub
-      End If
-      If RdoPalletLayout.Checked And sender.name <> TxtPallet.Name Then
-        Exit Sub
-      End If
-
-    End If
-
     '手動モードで入力値が変更されたとき
-    If RdoManual.Checked AndAlso OrgKey <> newValue Then
+    If RdoManual.Checked AndAlso OrgKey <> newValue AndAlso Not String.IsNullOrWhiteSpace(TxtLotNo.Text) Then
+      '再発行データ取得処理
+      If GetTrnData(Not PALLET_NO_FLG, Nothing).Rows.Count = 0 Then
+        ComMessageBox("データがありません。", "検索処理", typMsgBox.MSG_WARNING)
+        txtBox.Text = OrgKey
+        e.Cancel = True
+        Exit Sub
+      End If
+
       'データ反映処理
-      DataDisp(RdoPalletLayout.Checked)
+      DataDisp(Not PALLET_NO_FLG)
+
     End If
 
     '採番処理
     NumberingProcess()
-
-    TxtLotNoEdaNo.Text = TxtLotNo.Text & "-" & TxtBag.Text & If(RdoPalletLayout.Checked, "," & TxtBag2.Text, "")
-
-
 
   End Sub
 
@@ -151,55 +160,62 @@ Public Class Frm_IndoramaPrt
   ''' 印刷ボタン
   ''' </summary>
   Private Sub BtnPrint_Click(sender As Object, e As EventArgs) Handles BtnPrint.Click
-
+    Dim StrMainBag As String = TxtBag.Text
     Try
-      If RdoBagLayout.Checked And (TxtSplice.Text = "" Or TxtQuantity.Text = "" Or TxtQuantity.Text = "0") Then
+      If RdoNoLayout.Checked And (TxtSplice.Text = "" Or TxtQuantity.Text = "" Or TxtQuantity.Text = "0") Then
         ComMessageBox("重量 または 継目が入力されていません。", "印刷処理", typMsgBox.MSG_WARNING, typMsgBoxButton.BUTTON_OK)
         Exit Sub
       End If
 
-      '自動データ登録処理
-      If RdoAuto.Checked Then
-        InsertAutoData()
-      End If
+      'データ登録処理
+      InsertAutoData()
+
+      ' TODO Bagラベル、Palletラベル、３点セットどうやる？？
 
       ' Bagラベル印刷処理
       If ChkPrint(typBagPallet.BAG_TYPE) Then
-        'DataDisp(Not PALLET_NO_FLG)
+        '自動発行のときパレットデータ取得
+        If RdoAuto.Checked Then
+          DataDisp(Not PALLET_NO_FLG)
+        End If
         BagPrint()
       End If
 
-      ' Palletラベル印刷処理
-      If ChkPrint(typBagPallet.PALLET_TYPE) Then
-        'DataDisp(PALLET_NO_FLG)
-        PalletPrint()
+      ' Bagラベル２印刷処理
+      If ChkPrint(typBagPallet.PAIR_BAG_TYPE) Then
+        DataDisp(Not PALLET_NO_FLG, typBagPallet.PAIR_BAG_TYPE)
+        BagPrint()
       End If
 
-      '自動データ登録処理
+
+      ' Palletラベル印刷処理
+      If ChkPrint(typBagPallet.PALLET_TYPE) Then
+        '自動発行のときパレットデータ取得
+        DataDisp(PALLET_NO_FLG)
+
+        PalletPrint()
+        TxtBag.Text = StrMainBag
+      End If
+
+      '登録後処理
+      '採番処理
+      DataDisp(Not PALLET_NO_FLG)
       If RdoAuto.Checked Then
-        '採番処理
-        DataDisp(Not PALLET_NO_FLG)
-        NumberingProcess()
+        NumberingProcess(True)
         TxtQuantity.Text = ""
         TxtSplice.Text = ""
 
-        If Integer.Parse(TxtBag.Text) Mod 2 = 0 Then
-          TxtSeisanDate.Enabled = False
-          TxtItemName.Enabled = False
-          TxtMrms.Enabled = False
-          TxtFixNo.Enabled = False
-        Else
-          TxtSeisanDate.Enabled = True
-          TxtItemName.Enabled = True
-          TxtMrms.Enabled = True
-          TxtFixNo.Enabled = True
-        End If
+        '項目編集可否処理
+        ChkEnabled()
 
       End If
 
-      If RdoManual.Checked Then
-        ObjClear()
-      End If
+
+      'End If
+
+      'If RdoManual.Checked Then
+      '  ObjClear()
+      'End If
     Catch ex As Exception
       ComWriteErrLog(ex)
       ComMessageBox(ex.Message, "印刷処理", typMsgBox.MSG_WARNING, typMsgBoxButton.BUTTON_OK)
@@ -318,7 +334,7 @@ Public Class Frm_IndoramaPrt
 
       Select Case True
         Case RdoAuto.Checked
-          RdoBagLayout.Checked = True
+          RdoNoLayout.Checked = True
           GrpLayout.Enabled = False
           ChkManuPriority.Enabled = True
           ChkManuPriority.Checked = False
@@ -328,27 +344,34 @@ Public Class Frm_IndoramaPrt
           TxtPallet.BackColor = SystemColors.Control
           TxtBag2.BackColor = SystemColors.Control
 
-          TxtRecNo.ReadOnly = True
-          SerialPortsGet()
+          'TxtRecNo.ReadOnly = True
 
           'データクリア
-          ObjClear()
+          'ObjClear()
 
           'TxtRecNo.Text = GetRecNo(REC_NO_FLG).PadLeft(6, "0"c)
-          TxtRecNo.Text = (GetRenData(BAG_REN_NAME).Rows(0).Item("RenNo") + 1).ToString.PadLeft(6, "0"c)
+          TxtRecNo.Text = GetRenData(BAG_REN_NAME).PadLeft(6, "0"c)
 
           If Not String.IsNullOrWhiteSpace(TxtLotNo.Text) Then
             TxtBag.Text = GetRecNo().PadLeft(3, "0"c)
           End If
 
+          '採番処理
+          NumberingProcess()
+          LblHis.Text = ""
+          '項目編集可否処理
+          ChkEnabled()
+
+          SerialPortsGet()
+
         Case RdoManual.Checked
           GrpLayout.Enabled = True
-          RdoBagLayout.Checked = False
-          RdoBagLayout.Checked = True
+          RdoNoLayout.Checked = False
+          RdoNoLayout.Checked = True
           ChkManuPriority.Enabled = False
           ChkManuPriority.Checked = False
           TxtLotNo.BackColor = Color.AliceBlue
-          TxtRecNo.ReadOnly = False
+          'TxtRecNo.ReadOnly = False
           TxtRecNo.Text = ""
           'データクリア
           ObjClear()
@@ -365,11 +388,12 @@ Public Class Frm_IndoramaPrt
   End Sub
 
 
-  Private Sub RdoLayout_CheckedChanged(sender As Object, e As EventArgs) Handles RdoBagLayout.CheckedChanged, RdoPalletLayout.CheckedChanged
+  Private Sub RdoLayout_CheckedChanged(sender As Object, e As EventArgs) Handles RdoNoLayout.CheckedChanged, RdoPalletLayout.CheckedChanged
+    ',RadioButton1.CheckedChanged
     Try
 
       Select Case True
-        Case RdoBagLayout.Checked
+        Case RdoNoLayout.Checked
           TxtBag.ReadOnly = False
           TxtBag2.ReadOnly = True
           TxtBag2.BackColor = SystemColors.Control
@@ -380,26 +404,28 @@ Public Class Frm_IndoramaPrt
           If GrpLayout.Enabled Then
             TxtBag.BackColor = Color.AliceBlue
           End If
+          DataDisp(Not PALLET_NO_FLG)
 
-          DataDisp(RdoPalletLayout.Checked)
+          'DataDisp(RdoPalletLayout.Checked)
         Case RdoPalletLayout.Checked
-          TxtBag.ReadOnly = False
-          TxtBag2.ReadOnly = False
-          TxtBag2.BackColor = Color.White
-          TxtPallet.ReadOnly = False
-          TxtPallet.BackColor = Color.White
-          TxtBag.BackColor = Color.White
-          TxtSplice.ReadOnly = True
-          TxtSplice.BackColor = SystemColors.Control
-          If GrpLayout.Enabled Then
-            TxtPallet.BackColor = Color.AliceBlue
-          End If
+          'TxtBag.ReadOnly = False
+          'TxtBag2.ReadOnly = False
+          'TxtBag2.BackColor = Color.White
+          'TxtPallet.ReadOnly = False
+          'TxtPallet.BackColor = Color.White
+          'TxtBag.BackColor = Color.White
+          'TxtSplice.ReadOnly = True
+          'TxtSplice.BackColor = SystemColors.Control
+          'If GrpLayout.Enabled Then
+          '  TxtPallet.BackColor = Color.AliceBlue
+          'End If
+          DataDisp(Not PALLET_NO_FLG)
 
-          DataDisp(RdoPalletLayout.Checked)
+          'DataDisp(RdoPalletLayout.Checked)
       End Select
 
       '印刷数初期設定
-      InitPrintCnt()
+      'InitPrintCnt()
 
     Catch ex As Exception
       ComWriteErrLog(ex)
@@ -443,6 +469,9 @@ Public Class Frm_IndoramaPrt
   Private Sub TxtLotNo_Enter(sender As Object, e As EventArgs) Handles TxtLotNo.Enter, TxtBag.Enter, TxtBag2.Enter, TxtPallet.Enter
     Dim txtBox As TextBox = DirectCast(sender, TextBox)
     OrgKey = txtBox.Text ' 現在のテキストボックスの値を保存
+    If String.IsNullOrWhiteSpace(TxtBag.Text) Then
+      TxtBag.Text = "001"
+    End If
   End Sub
 #End Region
 
@@ -451,7 +480,7 @@ Public Class Frm_IndoramaPrt
   ''' </summary>
   Private Sub InitPrintCnt()
     Select Case True
-      Case RdoBagLayout.Checked
+      Case RdoNoLayout.Checked
         TxtPrtCnt.Text = 1
       Case RdoPalletLayout.Checked
         TxtPrtCnt.Text = 2
@@ -465,16 +494,16 @@ Public Class Frm_IndoramaPrt
   ''' <summary>
   ''' 採番処理
   ''' </summary>
-  Private Sub NumberingProcess()
+  Private Sub NumberingProcess(Optional prmRegisterFlg As Boolean = False)
     Dim tmpDb As New ClsAccess(DATA_FILEPATH)
 
     Try
-      If RdoAuto.Checked Then
+      If RdoAuto.Checked Or prmRegisterFlg Then
         If Not String.IsNullOrWhiteSpace(TxtLotNo.Text) Then
 
-
           '連番の採番
-          TxtRecNo.Text = (GetRenData(BAG_REN_NAME).Rows(0).Item("RenNo") + 1).ToString.PadLeft(6, "0"c)
+
+          TxtRecNo.Text = GetRenData(BAG_REN_NAME).PadLeft(6, "0"c)
 
           'Bagの採番
           TxtBag.Text = GetRecNo().PadLeft(3, "0"c)
@@ -536,12 +565,12 @@ Public Class Frm_IndoramaPrt
   End Function
 
   ''' <summary>
-  ''' 印刷処理
+  ''' 印刷可否チェック
   ''' </summary>
   Private Function ChkPrint(prmBagPallet As typBagPallet) As Boolean
     Dim rtn As Boolean
     '自動のときは、バッグは出力する。パレットはバッグが偶数のときのみ。
-    '手動のときは、バッグレイアウトならバッグを出力。パレットレイアウトならパレットを出力。
+    '手動のときは、なしならBagのみ、Pallet連動ならPalletも、３点なら相方含めてすべて。
 
 
     If RdoAuto.Checked Then
@@ -559,10 +588,13 @@ Public Class Frm_IndoramaPrt
       Select Case prmBagPallet
         Case typBagPallet.BAG_TYPE
           'バッグレイアウト選択時にバッグを出力
-          rtn = RdoBagLayout.Checked
+          rtn = True
+        Case typBagPallet.PAIR_BAG_TYPE
+          'ペアバッグレイアウト選択時にバッグを出力
+          rtn = RdoThreeLayout.Checked
         Case typBagPallet.PALLET_TYPE
           'パレットレイアウト選択時にパレットを出力
-          rtn = RdoPalletLayout.Checked
+          rtn = Not RdoNoLayout.Checked
       End Select
     End If
 
@@ -608,11 +640,11 @@ Public Class Frm_IndoramaPrt
   ''' <summary>
   ''' データ反映処理
   ''' </summary>
-  Private Sub DataDisp(prmPalletMode As Boolean)
+  Private Sub DataDisp(prmPalletMode As Boolean, Optional prmTypBagPallet As typBagPallet = Nothing)
     Dim tmpDt As New DataTable
 
     '再発行データ取得処理
-    tmpDt = GetTrnData(prmPalletMode)
+    tmpDt = GetTrnData(prmPalletMode, prmTypBagPallet)
 
     '正常に再発行ﾃﾞｰﾀを取得
     If tmpDt.Rows.Count = 1 Then
@@ -641,8 +673,6 @@ Public Class Frm_IndoramaPrt
     End If
     'チェックディジット計算
     TxtCheckDigit.Text = AddCheckDigit(TxtFixNo.Text & TxtSeisanDate.Text & TxtRecNo.Text.PadLeft(6, "0"c))
-
-
 
   End Sub
 
@@ -705,9 +735,7 @@ Public Class Frm_IndoramaPrt
 
       Dim PrtCnt As Integer = Integer.Parse(TxtPrtCnt.Text)
 
-      If RdoAuto.Checked Then
-        PrtCnt = PrtCnt * 2
-      End If
+      PrtCnt = PrtCnt * 2
 
       For i As Integer = 0 To PrtCnt - 1
         PrintProcess(PALLET_WK_TBL, PALLET_REPORT_NAME, 0, tmpInsData)
@@ -727,6 +755,9 @@ Public Class Frm_IndoramaPrt
     Dim tmpDb As New ClsAccess(DATA_FILEPATH)
     Dim tmpInsData As New Dictionary(Of String, String)
     Dim tmpDt As New DataTable
+    Dim tmpCountDt As New DataTable
+    Dim strWhere As String = String.Empty
+    Dim sql As String = String.Empty
 
     Try
       If String.IsNullOrWhiteSpace(TxtLotNo.Text) Then
@@ -737,41 +768,68 @@ Public Class Frm_IndoramaPrt
 
       'Bagデータ登録
       tmpInsData.Clear()
-      tmpInsData.Add("PRODUCT_DATE", "'" & TxtSeisanDate.Text & "'")
-      tmpInsData.Add("ITEM", "'" & TxtItemName.Text & "'")
-      tmpInsData.Add("MRMS", "'" & TxtMrms.Text & "'")
       tmpInsData.Add("QUANTITY", "'" & If(TxtQuantity.Text = "", "0", TxtQuantity.Text) & "'")
       tmpInsData.Add("LOT", "'" & TxtLotNo.Text & "'")
       tmpInsData.Add("BAG", "'" & TxtBag.Text & "'")
-      tmpInsData.Add("FIX_NO", "'" & TxtFixNo.Text & "'")
       '連番採番
-      TxtRecNo.Text = (GetRenData(BAG_REN_NAME).Rows(0).Item("RenNo") + 1).ToString.PadLeft(6, "0"c)
-      tmpDb.Execute(SqlUpdData(BAG_REN_NAME, GetRenData(BAG_REN_NAME).Rows(0).Item("RenNo") + 1))
+      If RdoAuto.Checked Then
+        TxtRecNo.Text = GetRenData(BAG_REN_NAME).ToString.PadLeft(6, "0"c)
+        tmpDb.Execute(SqlUpdData(BAG_REN_NAME, TxtRecNo.Text))
+      End If
       tmpInsData.Add("REC_NO", "'" & TxtRecNo.Text.PadLeft(6, "0"c) & "'")
       tmpInsData.Add("PALLET", "'" & TxtPallet.Text & "'")
       tmpInsData.Add("SPLICE", "'" & TxtSplice.Text & "'")
 
-      tmpDb.Execute(SqlInsert("TRN_Bag", tmpInsData))
+      tmpDb.GetResult(tmpCountDt, SqlGetCount(BAG_TBL, tmpInsData))
+
+      strWhere = " WHERE LOT = " & tmpInsData("LOT")
+      strWhere += " AND BAG = " & tmpInsData("BAG")
+      sql = If(tmpCountDt.Rows(0).Item("CNT").ToString = "0", SqlInsert(BAG_TBL, tmpInsData), SqlUpdate(BAG_TBL, tmpInsData, strWhere))
+      tmpDb.Execute(sql)
+
+      tmpInsData.Clear()
+      '一つ前のBagを取得する？
+      tmpDb.GetResult(tmpDt, SqlGetPalletData(TxtLotNo.Text, TxtPallet.Text))
+
+      tmpInsData.Add("LOT", "'" & TxtLotNo.Text & "'")
+      tmpInsData.Add("PALLET", "'" & TxtPallet.Text & "'")
+      tmpInsData.Add("BAG", "'" & tmpDt.Rows(0).Item("MinBag").ToString & "'")
+      If tmpDt.Rows(0).Item("MinBag").ToString = tmpDt.Rows(0).Item("MaxBag").ToString Then
+        tmpInsData.Add("BAG2", "'" & TxtBag.Text.PadLeft(3, "0"c) & "'")
+      Else
+        tmpInsData.Add("BAG2", "'" & tmpDt.Rows(0).Item("MaxBag").ToString & "'")
+      End If
+      tmpInsData.Add("PRODUCT_DATE", "'" & TxtSeisanDate.Text & "'")
+      tmpInsData.Add("ITEM", "'" & TxtItemName.Text & "'")
+      tmpInsData.Add("MRMS", "'" & TxtMrms.Text & "'")
+      tmpInsData.Add("FIX_NO", "'" & TxtFixNo.Text & "'")
+      tmpInsData.Add("SUM_QUANTITY", "'" & tmpDt.Rows(0).Item("SumQuantity").ToString & "'")
+      '連番採番
+      If RdoAuto.Checked Then
+        TxtRecNo.Text = GetRenData(PALLET_REN_NAME).PadLeft(6, "0"c)
+        tmpDb.Execute(SqlUpdData(PALLET_REN_NAME, TxtRecNo.Text))
+        tmpInsData.Add("REC_NO", "'" & TxtRecNo.Text.PadLeft(6, "0"c) & "'")
+      End If
 
       'Palletデータ登録
-      If Integer.Parse(TxtBag.Text) Mod 2 = 0 Then
-        tmpInsData.Clear()
-        '一つ前のBagを取得する？
-        tmpDb.GetResult(tmpDt, SqlGetPlletData(TxtLotNo.Text, TxtPallet.Text))
+      tmpDb.GetResult(tmpCountDt, SqlGetCount(PALLET_TBL, tmpInsData))
 
-        tmpInsData.Add("LOT", "'" & TxtLotNo.Text & "'")
-        tmpInsData.Add("PALLET", "'" & TxtPallet.Text & "'")
-        tmpInsData.Add("BAG", "'" & tmpDt.Rows(0).Item("MinBag").ToString & "'")
-        tmpInsData.Add("BAG2", "'" & TxtBag.Text.PadLeft(3, "0"c) & "'")
-        tmpInsData.Add("SUM_QUANTITY", "'" & tmpDt.Rows(0).Item("SumQuantity").ToString & "'")
-        '連番採番
-        TxtRecNo.Text = (GetRenData(PALLET_REN_NAME).Rows(0).Item("RenNo") + 1).ToString.PadLeft(6, "0"c)
-        tmpDb.Execute(SqlUpdData(PALLET_REN_NAME, GetRenData(PALLET_REN_NAME).Rows(0).Item("RenNo") + 1))
-        tmpInsData.Add("REC_NO", "'" & TxtRecNo.Text.PadLeft(6, "0"c) & "'")
+      strWhere = " WHERE LOT = " & tmpInsData("LOT")
+      strWhere += " AND PALLET = " & tmpInsData("PALLET")
+      sql = If(tmpCountDt.Rows(0).Item("CNT").ToString = "0", SqlInsert(PALLET_TBL, tmpInsData), SqlUpdate(PALLET_TBL, tmpInsData, strWhere))
+      tmpDb.Execute(sql)
 
-        tmpDb.Execute(SqlInsert("TRN_Pallet", tmpInsData))
+      'If Integer.Parse(TxtBag.Text) Mod 2 = 0 Then
+      '  strWhere = " WHERE LOT = " & tmpInsData("LOT")
+      '  strWhere += " AND PALLET = " & tmpInsData("PALLET")
 
-      End If
+      '  ' Bag1ならインサートBag2ならLOT-PALLETで更新
+      '  tmpDb.Execute(SqlUpdate("TRN_Pallet", tmpInsData, strWhere))
+      'Else
+      '  ' Bag1ならインサートBag2ならLOT-PALLETで更新
+      '  tmpDb.Execute(SqlInsert("TRN_Pallet", tmpInsData))
+
+      'End If
 
       tmpDb.TrnCommit()
     Catch ex As Exception
@@ -794,26 +852,16 @@ Public Class Frm_IndoramaPrt
         RecNo = 0
       Else
         If prmPalletNo Then
-          RecNo = tmpDt.Rows(0).Item("PalletRecNo").ToString
+          If Integer.Parse(tmpDt.Rows(0).Item("BagRecNo").ToString) Mod 2 = 0 Then
+            RecNo = tmpDt.Rows(0).Item("PalletRecNo").ToString
+          Else
+            RecNo = tmpDt.Rows(0).Item("PalletRecNo").ToString - 1
+          End If
         Else
           RecNo = tmpDt.Rows(0).Item("BagRecNo").ToString
         End If
 
-        'If Not String.IsNullOrWhiteSpace(tmpDt.Rows(0).Item("RecNo").ToString()) Then
-        '    RecNo = tmpDt.Rows(0).Item("RecNo").ToString
-        'Else
-        '    RecNo = 0
-        'End If
-
       End If
-
-      'If Not prmPalletNo Then
-      '    If String.IsNullOrWhiteSpace(RecNo) OrElse
-      '        String.IsNullOrWhiteSpace(TxtLotNo.Text) Then
-      '        RecNo = 0
-      '    End If
-
-      'End If
 
       If String.IsNullOrWhiteSpace(RecNo) Then
         RecNo = 0
@@ -831,12 +879,12 @@ Public Class Frm_IndoramaPrt
   ''' <summary>
   ''' 再発行用データ取得処理
   ''' </summary>
-  Private Function GetTrnData(prmPalletMode As Boolean) As DataTable
+  Private Function GetTrnData(prmPalletMode As Boolean, prmTypBagPallet As typBagPallet) As DataTable
     Dim tmpDb As New ClsAccess(DATA_FILEPATH)
     Dim tmpDt As New DataTable
 
     Try
-      tmpDb.GetResult(tmpDt, SqlGetTrnData(prmPalletMode))
+      tmpDb.GetResult(tmpDt, SqlGetTrnData(prmPalletMode, prmTypBagPallet))
 
     Catch ex As Exception
       Throw New Exception(ex.Message)
@@ -849,20 +897,31 @@ Public Class Frm_IndoramaPrt
   ''' <summary>
   ''' 連番データ取得処理
   ''' </summary>
-  Private Function GetRenData(prmRenName As String) As DataTable
+  Private Function GetRenData(prmRenName As String) As String
     Dim tmpDb As New ClsAccess(DATA_FILEPATH)
     Dim tmpDt As New DataTable
-
+    Dim rtn As String = String.Empty
     Try
       tmpDb.GetResult(tmpDt, SqlGetRenData(prmRenName))
+
+      rtn = tmpDt.Rows(0).Item("RenNo") + 1
+      If prmRenName = PALLET_REN_NAME Then
+        If Integer.Parse(TxtBag.Text) Mod 2 = 0 Then
+          rtn = tmpDt.Rows(0).Item("RenNo")
+        End If
+      Else
+      End If
 
     Catch ex As Exception
       Throw New Exception(ex.Message)
     End Try
 
-    Return tmpDt
+    Return rtn
   End Function
 
+  ''' <summary>
+  ''' オブジェクトクリア
+  ''' </summary>
   Private Sub ObjClear()
     TxtLotNo.Text = ""
     TxtSeisanDate.Text = ""
@@ -889,6 +948,27 @@ Public Class Frm_IndoramaPrt
 
   End Sub
 
+  ''' <summary>
+  ''' 項目編集可否処理
+  ''' </summary>
+  Private Sub ChkEnabled()
+
+    If Not String.IsNullOrWhiteSpace(TxtBag.Text) _
+      AndAlso Integer.Parse(TxtBag.Text) Mod 2 = 0 Then
+      TxtSeisanDate.Enabled = False
+      TxtItemName.Enabled = False
+      TxtMrms.Enabled = False
+      TxtFixNo.Enabled = False
+    Else
+      TxtSeisanDate.Enabled = True
+      TxtItemName.Enabled = True
+      TxtMrms.Enabled = True
+      TxtFixNo.Enabled = True
+    End If
+
+  End Sub
+
+
 #Region "SQL"
   ''' <summary>
   ''' 連番取得SQL
@@ -906,9 +986,6 @@ Public Class Frm_IndoramaPrt
       sql += " AND Trn_Pallet.PALLET = Trn_Bag.PALLET "
       sql += " WHERE Trn_Bag.Lot = '" & TxtLotNo.Text & "'"
       sql += " Group By Trn_Bag.LOT "
-      If prmPalletNo Then
-        sql += " HAVING MIN(Trn_Bag.BAG) Mod 2 = 1  "
-      End If
 
     Catch ex As Exception
       Throw New Exception(ex.Message)
@@ -920,16 +997,16 @@ Public Class Frm_IndoramaPrt
   ''' <summary>
   ''' 再発行用データ取得SQL
   ''' </summary>
-  Private Function SqlGetTrnData(prmPalletMode As Boolean) As String
+  Private Function SqlGetTrnData(prmPalletMode As Boolean, prmTypBagPallet As typBagPallet) As String
     Dim sql As String
 
     sql = ""
     sql += "SELECT  DISTINCT "
-    sql += "        Trn_Bag.PRODUCT_DATE "
-    sql += "    ,   Trn_Bag.ITEM "
-    sql += "    ,   Trn_Bag.MRMS "
-    sql += "    ,   Trn_Bag.LOT "
-    sql += "    ,   Trn_Bag.FIX_NO "
+    sql += "        Trn_Pallet.PRODUCT_DATE "
+    sql += "    ,   Trn_Pallet.ITEM "
+    sql += "    ,   Trn_Pallet.MRMS "
+    sql += "    ,   Trn_Pallet.LOT "
+    sql += "    ,   Trn_Pallet.FIX_NO "
     sql += "    ,   Trn_Pallet.PALLET "
     'パレットレイアウトのとき
     If prmPalletMode Then
@@ -951,10 +1028,18 @@ Public Class Frm_IndoramaPrt
     If prmPalletMode Then
       sql += " And Trn_Pallet.Pallet = '" & TxtPallet.Text & "'"
     Else
+      If Not prmTypBagPallet = Nothing Then
+        If Integer.Parse(TxtBag.Text) Mod 2 = 0 Then
+          TxtBag.Text = (Integer.Parse(TxtBag.Text) - 1).ToString.PadLeft(3, "0"c)
+        Else
+          TxtBag.Text = (Integer.Parse(TxtBag.Text) + 1).ToString.PadLeft(3, "0"c)
+        End If
+      End If
       sql += " And Trn_Bag.BAG = '" & TxtBag.Text & "'"
+
     End If
 
-    ComWriteLog(sql, System.AppDomain.CurrentDomain.BaseDirectory & "sql" & ComGetProcYear() & ComGetProcMonth() & ".log")
+      ComWriteLog(sql, System.AppDomain.CurrentDomain.BaseDirectory & "sql" & ComGetProcYear() & ComGetProcMonth() & ".log")
 
     Return sql
 
@@ -982,13 +1067,14 @@ Public Class Frm_IndoramaPrt
   ''' 連番データ取得SQL
   ''' <param name="prmRenNoName">連番名</param>>
   ''' </summary>
-  Private Function SqlGetPlletData(prmLotNo As String, prmPallet As String) As String
+  Private Function SqlGetPalletData(prmLotNo As String, prmPallet As String) As String
     Dim sql As String
 
     sql = ""
     sql += " SELECT Trn_Bag.LOT "
     sql += "    ,   Trn_Bag.Pallet "
     sql += "    ,   Min(Trn_Bag.Bag) as MinBag "
+    sql += "    ,   Max(Trn_Bag.Bag) as MaxBag "
     sql += "    ,   Sum(Quantity) As SumQuantity "
     sql += " FROM   Trn_Bag "
     sql += " WHERE  Trn_Bag.LOT = '" & prmLotNo & "'"
@@ -1014,6 +1100,30 @@ Public Class Frm_IndoramaPrt
     sql += "UPDATE DenNoTbl "
     sql += "Set RenNo = " & prmRenNo
     sql += " WHERE RenName = '" & prmRenNoName & "'"
+
+    ComWriteLog(sql, System.AppDomain.CurrentDomain.BaseDirectory & "sql" & ComGetProcYear() & ComGetProcMonth() & ".log")
+
+    Return sql
+
+  End Function
+
+  ''' <summary>
+  ''' テーブル件数取得SQL
+  ''' <param name="prmRenNoName">連番名</param>>
+  ''' </summary>
+  Private Function SqlGetCount(prmTableName As String, prmDicData As Dictionary(Of String, String)) As String
+    Dim sql As String
+
+    sql = ""
+    sql += "SELECT COUNT(*) AS CNT "
+    sql += "FROM " & prmTableName
+    sql += " WHERE LOT = " & prmDicData("LOT")
+    If prmTableName = BAG_TBL Then
+      sql += " AND BAG = " & prmDicData("BAG")
+    Else
+      sql += " AND PALLET = " & prmDicData("PALLET")
+
+    End If
 
     ComWriteLog(sql, System.AppDomain.CurrentDomain.BaseDirectory & "sql" & ComGetProcYear() & ComGetProcMonth() & ".log")
 

@@ -52,8 +52,9 @@ Partial Class Frm_IndoramaPrt
         Me.RdoManual = New System.Windows.Forms.RadioButton()
         Me.GroupBox1 = New System.Windows.Forms.GroupBox()
         Me.GrpLayout = New System.Windows.Forms.GroupBox()
+        Me.RdoThreeLayout = New System.Windows.Forms.RadioButton()
         Me.RdoPalletLayout = New System.Windows.Forms.RadioButton()
-        Me.RdoBagLayout = New System.Windows.Forms.RadioButton()
+        Me.RdoNoLayout = New System.Windows.Forms.RadioButton()
         Me.TxtBag2 = New System.Windows.Forms.TextBox()
         Me.TxtSplice = New System.Windows.Forms.TextBox()
         Me.Label = New System.Windows.Forms.Label()
@@ -232,7 +233,7 @@ Partial Class Frm_IndoramaPrt
         Me.TxtPrtCnt.Name = "TxtPrtCnt"
         Me.TxtPrtCnt.Size = New System.Drawing.Size(54, 26)
         Me.TxtPrtCnt.TabIndex = 13
-        Me.TxtPrtCnt.Text = "2"
+        Me.TxtPrtCnt.Text = "1"
         '
         'Label9
         '
@@ -329,65 +330,76 @@ Partial Class Frm_IndoramaPrt
         Me.RdoAuto.Checked = True
         Me.RdoAuto.Location = New System.Drawing.Point(15, 21)
         Me.RdoAuto.Name = "RdoAuto"
-        Me.RdoAuto.Size = New System.Drawing.Size(65, 23)
+        Me.RdoAuto.Size = New System.Drawing.Size(103, 23)
         Me.RdoAuto.TabIndex = 27
         Me.RdoAuto.TabStop = True
-        Me.RdoAuto.Text = "自動"
+        Me.RdoAuto.Text = "計量発行"
         Me.RdoAuto.UseVisualStyleBackColor = True
         '
         'RdoManual
         '
         Me.RdoManual.AutoSize = True
-        Me.RdoManual.Location = New System.Drawing.Point(86, 21)
+        Me.RdoManual.Location = New System.Drawing.Point(124, 21)
         Me.RdoManual.Name = "RdoManual"
-        Me.RdoManual.Size = New System.Drawing.Size(65, 23)
+        Me.RdoManual.Size = New System.Drawing.Size(141, 23)
         Me.RdoManual.TabIndex = 28
-        Me.RdoManual.Text = "手動"
+        Me.RdoManual.Text = "履歴参照発行"
         Me.RdoManual.UseVisualStyleBackColor = True
         '
         'GroupBox1
         '
         Me.GroupBox1.Controls.Add(Me.RdoManual)
         Me.GroupBox1.Controls.Add(Me.RdoAuto)
-        Me.GroupBox1.Location = New System.Drawing.Point(246, 7)
+        Me.GroupBox1.Location = New System.Drawing.Point(215, 7)
         Me.GroupBox1.Name = "GroupBox1"
-        Me.GroupBox1.Size = New System.Drawing.Size(173, 50)
+        Me.GroupBox1.Size = New System.Drawing.Size(268, 50)
         Me.GroupBox1.TabIndex = 15
         Me.GroupBox1.TabStop = False
         Me.GroupBox1.Text = "印刷モード設定"
         '
         'GrpLayout
         '
+        Me.GrpLayout.Controls.Add(Me.RdoThreeLayout)
         Me.GrpLayout.Controls.Add(Me.RdoPalletLayout)
-        Me.GrpLayout.Controls.Add(Me.RdoBagLayout)
-        Me.GrpLayout.Location = New System.Drawing.Point(564, 7)
+        Me.GrpLayout.Controls.Add(Me.RdoNoLayout)
+        Me.GrpLayout.Location = New System.Drawing.Point(489, 7)
         Me.GrpLayout.Name = "GrpLayout"
-        Me.GrpLayout.Size = New System.Drawing.Size(279, 50)
+        Me.GrpLayout.Size = New System.Drawing.Size(354, 50)
         Me.GrpLayout.TabIndex = 16
         Me.GrpLayout.TabStop = False
-        Me.GrpLayout.Text = "印刷レイアウト選択"
+        Me.GrpLayout.Text = "連動発行モード選択"
+        '
+        'RdoThreeLayout
+        '
+        Me.RdoThreeLayout.AutoSize = True
+        Me.RdoThreeLayout.Location = New System.Drawing.Point(243, 21)
+        Me.RdoThreeLayout.Name = "RdoThreeLayout"
+        Me.RdoThreeLayout.Size = New System.Drawing.Size(99, 23)
+        Me.RdoThreeLayout.TabIndex = 28
+        Me.RdoThreeLayout.Text = "３点セット"
+        Me.RdoThreeLayout.UseVisualStyleBackColor = True
         '
         'RdoPalletLayout
         '
         Me.RdoPalletLayout.AutoSize = True
-        Me.RdoPalletLayout.Location = New System.Drawing.Point(122, 21)
+        Me.RdoPalletLayout.Location = New System.Drawing.Point(78, 21)
         Me.RdoPalletLayout.Name = "RdoPalletLayout"
-        Me.RdoPalletLayout.Size = New System.Drawing.Size(138, 23)
+        Me.RdoPalletLayout.Size = New System.Drawing.Size(157, 23)
         Me.RdoPalletLayout.TabIndex = 28
-        Me.RdoPalletLayout.Text = "PALLETラベル"
+        Me.RdoPalletLayout.Text = "パレット連動発行"
         Me.RdoPalletLayout.UseVisualStyleBackColor = True
         '
-        'RdoBagLayout
+        'RdoNoLayout
         '
-        Me.RdoBagLayout.AutoSize = True
-        Me.RdoBagLayout.Checked = True
-        Me.RdoBagLayout.Location = New System.Drawing.Point(15, 21)
-        Me.RdoBagLayout.Name = "RdoBagLayout"
-        Me.RdoBagLayout.Size = New System.Drawing.Size(109, 23)
-        Me.RdoBagLayout.TabIndex = 27
-        Me.RdoBagLayout.TabStop = True
-        Me.RdoBagLayout.Text = "BAGラベル"
-        Me.RdoBagLayout.UseVisualStyleBackColor = True
+        Me.RdoNoLayout.AutoSize = True
+        Me.RdoNoLayout.Checked = True
+        Me.RdoNoLayout.Location = New System.Drawing.Point(15, 21)
+        Me.RdoNoLayout.Name = "RdoNoLayout"
+        Me.RdoNoLayout.Size = New System.Drawing.Size(57, 23)
+        Me.RdoNoLayout.TabIndex = 27
+        Me.RdoNoLayout.TabStop = True
+        Me.RdoNoLayout.Text = "なし"
+        Me.RdoNoLayout.UseVisualStyleBackColor = True
         '
         'TxtBag2
         '
@@ -545,7 +557,7 @@ Partial Class Frm_IndoramaPrt
     Friend WithEvents GroupBox1 As GroupBox
     Friend WithEvents GrpLayout As GroupBox
     Friend WithEvents RdoPalletLayout As RadioButton
-    Friend WithEvents RdoBagLayout As RadioButton
+    Friend WithEvents RdoNoLayout As RadioButton
     Friend WithEvents TxtBag2 As TextBox
     Friend WithEvents TxtSplice As TextBox
     Friend WithEvents Label As Label
@@ -553,4 +565,5 @@ Partial Class Frm_IndoramaPrt
     Friend WithEvents Label16 As Label
     Friend WithEvents LblHis As Label
     Friend WithEvents ChkManuPriority As CheckBox
+    Friend WithEvents RdoThreeLayout As RadioButton
 End Class

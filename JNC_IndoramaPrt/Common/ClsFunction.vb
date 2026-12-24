@@ -602,27 +602,60 @@ Public Class ClsFunction
 
     End Sub
 
-    Public Shared Function CreateInsSql(prmTableName As String, prmKeyVal As Dictionary(Of String, String)) As String
-        Dim sql As String = String.Empty
-        Dim tmpDst As String = String.Empty
-        Dim tmpVal As String = String.Empty
+  Public Shared Function CreateInsSql(prmTableName As String, prmKeyVal As Dictionary(Of String, String)) As String
+    Dim sql As String = String.Empty
+    Dim tmpDst As String = String.Empty
+    Dim tmpVal As String = String.Empty
 
-        For Each tmpKey As String In prmKeyVal.Keys
-            tmpDst = tmpDst & tmpKey & " ,"
-            tmpVal = tmpVal & "'" & prmKeyVal(tmpKey) & "' ,"
-        Next
-        tmpDst = tmpDst.Substring(0, tmpDst.Length - 1)
-        tmpVal = tmpVal.Substring(0, tmpVal.Length - 1)
+    For Each tmpKey As String In prmKeyVal.Keys
+      tmpDst = tmpDst & tmpKey & " ,"
+      tmpVal = tmpVal & "'" & prmKeyVal(tmpKey) & "' ,"
+    Next
+    tmpDst = tmpDst.Substring(0, tmpDst.Length - 1)
+    tmpVal = tmpVal.Substring(0, tmpVal.Length - 1)
 
-        sql &= "INSERT INTO " & prmTableName & "(" & tmpDst & ")"
-        sql &= "          VALUES(" & tmpVal & ")"
+    sql &= "INSERT INTO " & prmTableName & "(" & tmpDst & ")"
+    sql &= "          VALUES(" & tmpVal & ")"
 
-        Console.WriteLine(sql)
+    Console.WriteLine(sql)
 
-        Return sql
-    End Function
+    Return sql
+  End Function
 
-    Public Shared Function CreateUpdSql(prmTableName As String, prmKeyVal As Dictionary(Of String, String)) As String
+  ''' <summary>
+  ''' UPDATEのSQL文作成
+  ''' </summary>
+  ''' <param name="prmtable">テーブル名</param>
+  ''' <param name="prmKeyVal">編集コントロールの値を保持する連想配列</param>
+  ''' <param name="prmWhere">抽出条件</param>
+  ''' <returns></returns>
+  Public Shared Function SqlUpdate(prmtable As String,
+                                   prmKeyVal As Dictionary(Of String, String),
+                                   prmWhere As String) As String
+
+    Dim sql As String = String.Empty
+    Dim tmpDst As String = String.Empty
+
+    sql &= " UPDATE " & prmtable
+    sql &= " SET "
+
+    For Each tmpKey As String In prmKeyVal.Keys
+      sql &= tmpKey & "=" & prmKeyVal(tmpKey) & " ,"
+    Next
+
+    ' 最終のカンマを削除
+    sql = sql.Substring(0, sql.Length - 1)
+
+    ' 抽出条件を設定
+    sql &= prmWhere
+
+
+    Return sql
+
+  End Function
+
+
+  Public Shared Function CreateUpdSql(prmTableName As String, prmKeyVal As Dictionary(Of String, String)) As String
         Dim sql As String = String.Empty
         Dim tmpDst As String = String.Empty
         Dim tmpVal As String = String.Empty
